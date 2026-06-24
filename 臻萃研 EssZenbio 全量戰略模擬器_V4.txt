@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>臻萃研 EssZenbio 全量戰略模擬器</title>
+    <script src="https://cdn.tailwindcss.com/"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;700;900&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #f8fafc; }
+        
+        /* 自定義滑桿樣式 */
+        .slider { -webkit-appearance: none; width: 100%; height: 8px; background: #e2e8f0; outline: none; border-radius: 999px; }
+        .slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 22px; height: 22px; background: #2563eb; cursor: pointer; border-radius: 50%; border: 3px solid white; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); transition: transform 0.1s ease-in-out; }
+        .slider::-webkit-slider-thumb:active { transform: scale(1.2); background: #1d4ed8; }
+        
+        .chart-bar { transition: height 0.8s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .value-badge { background-color: #eff6ff; color: #1e40af; padding: 4px 12px; border-radius: 8px; font-weight: 900; font-size: 1rem; border: 2px solid #dbeafe; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+    </style>
+</head>
+<body class="p-2 md:p-6 text-slate-800">
+    <div class="max-w-7xl mx-auto">
+        <!-- 頂部導航 -->
+        <header class="mb-6 flex flex-col md:flex-row md:items-end justify-between bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
+            <div>
+                <div class="flex items-center gap-2 text-blue-600 mb-1">
+                    <i data-lucide="shield-check" class="w-5 h-5"></i>
+                    <span class="text-xs font-black uppercase tracking-widest text-blue-400">Strategic Pricing Model v11.1 (Final Logic)</span>
+                </div>
+                <h1 class="text-4xl font-black text-slate-900 tracking-tight">臻萃研 EssZenbio <span class="text-blue-600">全戰略模擬器</span></h1>
+                <p class="text-slate-500 text-sm mt-2 font-medium">「調研定價為基 · 複利波段加總 · 權重遞減演算」</p>
+            </div>
+            <div class="mt-6 md:mt-0 flex gap-6">
+                <div class="text-right border-r pr-6 border-slate-100">
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">全體系 9月累積用戶</p>
+                    <p id="total-reach-badge" class="text-2xl font-black text-blue-600">0 人</p>
+                </div>
+                <div class="text-right">
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">單店 9月累計總毛利</p>
+                    <p id="total-9m-a-badge" class="text-2xl font-black text-emerald-600">$0</p>
+                </div>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <!-- 側邊控制欄 -->
+            <aside class="lg:col-span-4 space-y-6">
+                <!-- 1. 定價與毛利 -->
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+                    <h2 class="text-lg font-black mb-6 flex items-center gap-2 text-slate-800 border-b border-slate-50 pb-2">
+                        <i data-lucide="calculator" class="w-5 h-5 text-blue-500"></i> 定價基準與通路毛利
+                    </h2>
+                    <div class="space-y-6">
+                        <div>
+                            <label class="block text-xs font-black text-slate-400 mb-3 uppercase tracking-wider">選擇參考 SKU 範本</label>
+                            <select id="skuSelect" class="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold outline-none focus:ring-4 focus:ring-blue-50">
+                                <option value="1680" selected>[源] AQUA 前導液 (30ml) - $1,680</option>
+                                <option value="1980">[潤] OLEA 前導油 (30ml) - $1,980</option>
+                                <option value="3680">[丰] PLENA 蜜潤露 (15ml) - $3,680</option>
+                                <option value="2980">[澤] ROSIDA 水漾露 (15ml) - $2,980</option>
+                                <option value="3680">[炁] Qi 臻萃露 (15ml) - $3,680</option>
+                                <option value="2980">[蘊] AUREA 鎏光油 (15ml) - $2,980</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-black text-slate-400 mb-3 uppercase tracking-wider text-blue-600">調研 MSRP 定價 (M)</label>
+                            <div class="relative">
+                                <span class="absolute left-4 top-1/2 -translate-y-1/2 font-black text-blue-500">$</span>
+                                <input type="number" id="msrpInput" value="1680" class="w-full pl-10 pr-4 py-4 bg-blue-50 border-4 border-blue-200 rounded-2xl text-3xl font-black text-blue-700 outline-none focus:border-blue-400 transition-all shadow-inner">
+                            </div>
+                        </div>
+                        
+                        <div class="pt-4 space-y-6 border-t border-slate-50">
+                            <div>
+                                <div class="flex justify-between items-center mb-4">
+                                    <span class="text-xs font-black text-slate-500 uppercase">平台費率 (消費端支付)</span>
+                                    <span id="label-pMargin" class="value-badge">10%</span>
+                                </div>
+                                <input type="range" id="pMarginInput" min="1" max="20" value="10" class="slider">
+                            </div>
+                            <div>
+                                <div class="flex justify-between items-center mb-4">
+                                    <span class="text-xs font-black text-indigo-500 uppercase">D 代理毛利率 (Dc 回推)</span>
+                                    <span id="label-dMargin" class="value-badge">25%</span>
+                                </div>
+                                <input type="range" id="dMargin" min="10" max="60" value="25" class="slider">
+                            </div>
+                            <div>
+                                <div class="flex justify-between items-center mb-4">
+                                    <span class="text-xs font-black text-slate-500 uppercase">A 經銷毛利率 (NetD 回推)</span>
+                                    <span id="label-aMargin" class="value-badge">25%</span>
+                                </div>
+                                <input type="range" id="aMargin" min="10" max="60" value="25" class="slider">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. 體系與裂變設定 -->
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+                    <h2 class="text-lg font-black mb-6 flex items-center gap-2 text-slate-800 border-b border-slate-50 pb-2">
+                        <i data-lucide="share-2" class="w-5 h-5 text-indigo-500"></i> 體系與裂變設定
+                    </h2>
+                    <div class="space-y-8">
+                        <div>
+                            <div class="flex justify-between items-center mb-4">
+                                <span class="text-xs font-black text-slate-500 uppercase">單店 A 每月新增種子 (x)</span>
+                                <span id="label-seed" class="value-badge text-indigo-700 bg-indigo-50">10</span>
+                            </div>
+                            <input type="range" id="seedInput" min="5" max="100" value="10" class="slider">
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-center mb-4">
+                                <span class="text-xs font-black text-slate-500 uppercase">三階推送潛力 (r3 倍率)</span>
+                                <span id="label-r3" class="value-badge text-indigo-700 bg-indigo-50">1000</span>
+                            </div>
+                            <input type="range" id="r3Input" min="100" max="2000" step="100" value="1000" class="slider">
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-center mb-4">
+                                <span class="text-xs font-black text-slate-500 uppercase">成交轉化率 (k %)</span>
+                                <span id="label-k" class="value-badge text-emerald-700 bg-emerald-50">5%</span>
+                            </div>
+                            <input type="range" id="kInput" min="0.5" max="20" step="0.5" value="5" class="slider">
+                        </div>
+                        <hr class="border-slate-50">
+                        <div>
+                            <div class="flex justify-between items-center mb-4">
+                                <span class="text-xs font-black text-slate-500 uppercase">每代理(D)轄下經銷(A)數</span>
+                                <span id="aCountInputLabel" class="value-badge text-indigo-700 bg-indigo-50">20</span>
+                            </div>
+                            <input type="range" id="aCountInput" min="1" max="100" value="20" class="slider">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. 財務歸屬說明 -->
+                <div class="bg-blue-900 text-white p-8 rounded-3xl shadow-xl">
+                    <h3 class="font-black flex items-center gap-2 border-b border-blue-800 pb-4 text-sm mb-5">
+                        <i data-lucide="shield-check" class="w-5 h-5 text-blue-300"></i> 關係綁定與利益說明
+                    </h3>
+                    <div class="space-y-5 text-xs font-bold leading-relaxed text-blue-100">
+                        <p>經銷商 A1 下的所有裂變消費者（不論階層）皆<b>永久綁定</b> A1 經銷體系。</p>
+                        <p>10% 推薦獎金由系統總部提撥，不影響經銷商原始通路毛利。</p>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- 主內容區 -->
+            <main class="lg:col-span-8 space-y-6">
+                <!-- 價值拆解 -->
+                <div class="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                        <div class="p-6 bg-slate-50 rounded-2xl border border-slate-100 text-center shadow-sm">
+                            <p class="text-[10px] font-black text-slate-400 uppercase mb-2">淨營收 D 起點</p>
+                            <h3 id="val-net-d" class="text-2xl font-black text-slate-900">$0</h3>
+                        </div>
+                        <div class="p-6 bg-emerald-50 rounded-2xl border border-emerald-100 text-center shadow-sm">
+                            <p class="text-[10px] font-black text-emerald-400 uppercase mb-2">經銷 A 單件利潤</p>
+                            <h3 id="val-unit-a" class="text-2xl font-black text-emerald-600">$0</h3>
+                        </div>
+                        <div class="p-6 bg-indigo-50 rounded-2xl border border-indigo-100 text-center shadow-sm">
+                            <p class="text-[10px] font-black text-indigo-400 uppercase mb-2">代理 D 單件利潤</p>
+                            <h3 id="val-unit-d" class="text-2xl font-black text-indigo-600">$0</h3>
+                        </div>
+                    </div>
+                    <div class="h-16 w-full bg-slate-100 rounded-2xl overflow-hidden flex shadow-inner border border-slate-200">
+                        <div id="bar-p" class="h-full bg-slate-400 flex items-center justify-center text-white text-[10px] font-black transition-all"></div>
+                        <div id="bar-a" class="h-full bg-emerald-500 flex items-center justify-center text-white text-[10px] font-black transition-all"></div>
+                        <div id="bar-d" class="h-full bg-indigo-500 flex items-center justify-center text-white text-[10px] font-black transition-all"></div>
+                        <div id="bar-ac" class="h-full bg-slate-200 flex items-center justify-center text-slate-400 text-[10px] font-black transition-all"></div>
+                    </div>
+                    <div class="grid grid-cols-4 mt-4 text-center text-[10px] font-black uppercase tracking-widest text-slate-400">
+                        <div>平台費</div><div>經銷 A</div><div>代理 D</div><div>代理採購 Ac</div>
+                    </div>
+                </div>
+
+                <!-- 季度經營績效表 -->
+                <div class="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
+                    <h3 class="font-black text-xl text-slate-900 mb-6 flex items-center gap-2">
+                        <i data-lucide="bar-chart-big" class="text-emerald-600"></i> 複利增長預測 (9個月累計)
+                    </h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 text-[10px] font-black uppercase text-slate-400 tracking-wider">
+                                    <th class="p-4 rounded-l-xl">階段</th>
+                                    <th class="p-4 text-center">單店總成交 (人)</th>
+                                    <th class="p-4 text-right text-emerald-600">單店總毛利 (A)</th>
+                                    <th class="p-4 text-right">代理全體成交</th>
+                                    <th class="p-4 text-right text-indigo-600 rounded-r-xl">代理全體毛利 (D)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="q-table-body" class="text-sm font-bold text-slate-700">
+                                <!-- JS populated -->
+                            </tbody>
+                            <tfoot class="bg-slate-900 text-white font-black text-base">
+                                <tr><td class="p-4 rounded-l-xl">9個月累計</td><td class="p-4 text-center" id="total-a-sales">0</td><td class="p-4 text-right text-emerald-400" id="total-a-profit">$0</td><td class="p-4 text-right" id="total-d-sales">0</td><td class="p-4 text-right text-indigo-300 rounded-r-xl" id="total-d-profit">$0</td></tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 裂變規模預估 -->
+                <div class="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
+                    <h3 class="font-black text-xl text-slate-900 mb-6 flex items-center gap-2 text-indigo-600">
+                        <i data-lucide="network" class="text-indigo-600"></i> 單店波段貢獻分析 (至第 9 個月結算)
+                    </h3>
+                    <div id="fission-scale-grid" class="grid grid-cols-2 md:grid-cols-5 gap-4">
+                        <!-- JS populated -->
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-4 italic font-bold">註：此數據顯示不同月份加入的種子，因發酵時間權重不同，在第 9 個月結算時對體系產生的總量貢獻。</p>
+                </div>
+
+                <!-- 獲利趨勢圖與單層被動收入 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <!-- 雙向獲利趨勢圖 -->
+                    <div class="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
+                        <div class="flex items-center justify-between mb-8">
+                            <h3 class="font-black text-lg text-slate-900">體系複利成長趨勢</h3>
+                            <div class="flex gap-4">
+                                <span class="flex items-center gap-1.5 text-[10px] font-black text-emerald-600"><span class="w-2 h-2 bg-emerald-500 rounded-full"></span> 經銷 A</span>
+                                <span class="flex items-center gap-1.5 text-[10px] font-black text-indigo-600"><span class="w-2 h-2 bg-indigo-500 rounded-full"></span> 代理 D</span>
+                            </div>
+                        </div>
+                        <div class="h-48 w-full flex items-end gap-2 px-2 pb-6 border-b border-l border-slate-100 relative mb-4" id="chart-growth"></div>
+                        <div class="flex justify-between text-[10px] font-black text-slate-300 uppercase px-2">
+                            <span>M1</span><span>M3</span><span>M5</span><span>M7</span><span>M9</span>
+                        </div>
+                    </div>
+
+                    <!-- 單層被動收入分析 -->
+                    <div class="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 flex flex-col justify-center items-center text-center relative overflow-hidden">
+                        <div class="absolute -top-10 -right-10 w-32 h-32 bg-blue-50 rounded-full opacity-50"></div>
+                        <div class="w-20 h-20 bg-blue-600 rounded-3xl flex items-center justify-center text-white mb-6 shadow-xl shadow-blue-100">
+                            <i data-lucide="coins" class="w-10 h-10"></i>
+                        </div>
+                        <p class="text-[10px] text-slate-400 font-black uppercase mb-2 tracking-widest">單一用戶平均期望被動分潤</p>
+                        <h3 id="c1-passive-income" class="text-5xl font-black text-blue-600 tracking-tighter">$0</h3>
+                        <div class="mt-8 p-5 bg-blue-50 rounded-2xl w-full border border-blue-100 text-left text-center">
+                            <p class="text-[11px] text-slate-600 font-bold leading-relaxed mb-2 text-black">
+                                計算公式：$MSRP \times 10\% \times \text{平均成交數}$
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        const safeSetText = (id, text) => { 
+            const el = document.getElementById(id); 
+            if (el) el.innerText = text; 
+        };
+
+        const calculate = () => {
+            const msrpInput = document.getElementById('msrpInput');
+            const pMarginInput = document.getElementById('pMarginInput');
+            const aMarginIn = document.getElementById('aMargin');
+            const dMarginIn = document.getElementById('dMargin');
+            const seedInput = document.getElementById('seedInput');
+            const r3Input = document.getElementById('r3Input');
+            const kInput = document.getElementById('kInput');
+            const aCountInput = document.getElementById('aCountInput');
+
+            if (!msrpInput || !pMarginInput || !aMarginIn || !dMarginIn || !seedInput || !r3Input || !kInput || !aCountInput) return;
+
+            // 核心基準
+            const msrp = parseFloat(msrpInput.value) || 0;
+            const pMargin = (parseFloat(pMarginInput.value) || 0) / 100;
+            const aMargin = (parseFloat(aMarginIn.value) || 0) / 100;
+            const dMargin = (parseFloat(dMarginIn.value) || 0) / 100;
+            const x = parseInt(seedInput.value) || 0;
+            const r3 = parseFloat(r3Input.value) || 1000; 
+            const k = (parseFloat(kInput.value) || 5) / 100;
+            const aCountPerD = parseInt(aCountInput.value) || 1;
+
+            // 財務回推 (A1 每筆利潤 $302.4 校準)
+            const netD = msrp * (1 - pMargin);
+            const dc = netD / (1 + aMargin);
+            const ac = dc / (1 + dMargin);
+            const aProfitUnit = netD - dc;
+            const dProfitUnit = dc - ac;
+
+            safeSetText('val-net-d', '$' + Math.round(netD).toLocaleString());
+            safeSetText('val-unit-a', '$' + Math.round(aProfitUnit).toLocaleString());
+            safeSetText('val-unit-d', '$' + Math.round(dProfitUnit).toLocaleString());
+            safeSetText('label-pMargin', Math.round(pMargin * 100) + '%');
+            safeSetText('label-aMargin', Math.round(aMargin * 100) + '%');
+            safeSetText('label-dMargin', Math.round(dMargin * 100) + '%');
+            safeSetText('label-seed', x);
+            safeSetText('label-r3', r3);
+            safeSetText('label-k', (k * 100).toFixed(1) + '%');
+            safeSetText('aCountInputLabel', aCountPerD);
+
+            const barA = document.getElementById('bar-a');
+            const barD = document.getElementById('bar-d');
+            const barAc = document.getElementById('bar-ac');
+            const barP = document.getElementById('bar-p');
+            if(barP) { barP.style.width = (pMargin*100)+'%'; barP.innerText = Math.round(pMargin*100)+'%'; }
+            if(barA) { barA.style.width = (aProfitUnit/msrp*100)+'%'; barA.innerText = Math.round(aProfitUnit/msrp*100)+'%'; }
+            if(barD) { barD.style.width = (dProfitUnit/msrp*100)+'%'; barD.innerText = Math.round(dProfitUnit/msrp*100)+'%'; }
+            if(barAc) { barAc.style.width = (ac/msrp*100)+'%'; }
+
+            const T = 9;
+            const maxFissionPotential = x * r3 * k; // 波段滿額裂變量 (例如 500)
+
+            // 1. 單店波段加總與圖表數據
+            let monthlyASales = []; // A1 單店累計
+
+            for (let t = 1; t <= T; t++) {
+                let currentCum = 0;
+                for (let m = 1; m <= t; m++) {
+                    const weight = (t - m + 1) / T;
+                    // 核心邏輯：種子 + (波段滿額產出 * 時間權重)
+                    currentCum += x + (maxFissionPotential * weight);
+                }
+                monthlyASales.push(currentCum);
+            }
+
+            // 2. 填充表單
+            const qTableBody = document.getElementById('q-table-body');
+            if (qTableBody) {
+                qTableBody.innerHTML = '';
+                [3, 6, 9].forEach(q => {
+                    const sales = monthlyASales[q-1];
+                    const row = document.createElement('tr');
+                    row.className = "border-b border-slate-50";
+                    row.innerHTML = `
+                        <td class="p-4 text-blue-600 font-bold">第 ${q} 個月結算</td>
+                        <td class="p-4 text-center">${Math.round(sales).toLocaleString()} 人</td>
+                        <td class="p-4 text-right text-emerald-600 font-black">$${Math.round(sales * aProfitUnit).toLocaleString()}</td>
+                        <td class="p-4 text-right">${Math.round(sales * aCountPerD).toLocaleString()} 人</td>
+                        <td class="p-4 text-right text-indigo-600 font-black">$${Math.round(sales * aCountPerD * dProfitUnit).toLocaleString()}</td>
+                    `;
+                    qTableBody.appendChild(row);
+                });
+            }
+
+            // 3. 裂變波段細分
+            const fissionGrid = document.getElementById('fission-scale-grid');
+            if (fissionGrid) {
+                fissionGrid.innerHTML = '';
+                const labels = ['M1組', 'M3組', 'M5組', 'M7組', 'M9組'];
+                [1, 3, 5, 7, 9].forEach((m, i) => {
+                    const weight = (T - m + 1) / T;
+                    const finalVal = x + (maxFissionPotential * weight);
+                    const item = document.createElement('div');
+                    item.className = "bg-slate-50 p-4 rounded-2xl border border-slate-100 text-center shadow-sm";
+                    item.innerHTML = `<p class="text-[9px] font-black text-slate-400 uppercase mb-1">${labels[i]}</p>
+                                      <p class="text-lg font-black text-slate-900">${Math.round(finalVal).toLocaleString()}</p>`;
+                    fissionGrid.appendChild(item);
+                });
+            }
+
+            // 4. 被動分潤：MSRP * 10% * (r3^{1/3} * k) 概算單人效能
+            const rSingle = Math.pow(r3, 1/3);
+            safeSetText('c1-passive-income', '$' + Math.round(msrp * 0.1 * (rSingle * k)).toLocaleString());
+
+            // 5. 看板數據
+            const finalASales = monthlyASales[T-1];
+            const finalDSales = finalASales * aCountPerD;
+            safeSetText('total-reach-badge', Math.round(finalDSales * 10).toLocaleString()); 
+            safeSetText('total-9m-a-badge', '$' + Math.round(finalASales * aProfitUnit).toLocaleString());
+            safeSetText('total-a-sales', Math.round(finalASales).toLocaleString());
+            safeSetText('total-a-profit', '$' + Math.round(finalASales * aProfitUnit).toLocaleString());
+            safeSetText('total-d-sales', Math.round(finalDSales).toLocaleString());
+            safeSetText('total-d-profit', '$' + Math.round(finalDSales * dProfitUnit).toLocaleString());
+
+            // 6. 圖表渲染
+            const chartGrowth = document.getElementById('chart-growth');
+            if (chartGrowth) {
+                chartGrowth.innerHTML = '';
+                const maxVal = Math.max(...monthlyASales.map(v => v * aCountPerD)) || 1;
+                monthlyASales.forEach((val, i) => {
+                    const barGroup = document.createElement('div');
+                    barGroup.className = "flex-1 flex items-end justify-center gap-1 h-full relative group cursor-pointer";
+                    const hA = (val / (maxVal/aCountPerD)) * 100;
+                    const hD = (val * aCountPerD / maxVal) * 100;
+                    barGroup.innerHTML = `
+                        <div class="w-3 bg-emerald-500 rounded-t-[3px] chart-bar" style="height: ${hA}%"></div>
+                        <div class="w-3 bg-indigo-500 rounded-t-[3px] chart-bar" style="height: ${hD}%"></div>
+                        <div class="absolute -top-16 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[8px] p-2 rounded shadow-2xl opacity-0 group-hover:opacity-100 transition-opacity z-20 whitespace-nowrap border border-slate-700">
+                           M${i+1} 經銷毛利: $${Math.round(val * aProfitUnit).toLocaleString()}<br>
+                           M${i+1} 代理毛利: $${Math.round(val * aCountPerD * dProfitUnit).toLocaleString()}
+                        </div>
+                    `;
+                    chartGrowth.appendChild(barGroup);
+                });
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            const inputs = ['msrpInput', 'pMarginInput', 'aMargin', 'dMargin', 'seedInput', 'r3Input', 'kInput', 'aCountInput'];
+            inputs.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener('input', calculate);
+            });
+            const skuSelect = document.getElementById('skuSelect');
+            if (skuSelect) {
+                skuSelect.addEventListener('change', () => {
+                    document.getElementById('msrpInput').value = skuSelect.value;
+                    calculate();
+                });
+            }
+            calculate();
+        });
+    </script>
+</body>
+</html>
